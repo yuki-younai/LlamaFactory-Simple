@@ -1,0 +1,17 @@
+{
+  "openai_sft_demo": {
+    "file_name": "../../../data/openai_sft_demo.json",
+    "formatting": "openai",
+    "columns": {
+      "messages": "messages"
+    },
+    "tags": {
+      "role_tag": "role",
+      "content_tag": "content",
+      "user_tag": "user",
+      "assistant_tag": "assistant",
+      "observation_tag": "tool",
+      "system_tag": "system"
+    }
+  }
+}

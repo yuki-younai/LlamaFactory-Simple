@@ -1,0 +1,25 @@
+{
+  "identity": {
+    "file_name": "../../../data/identity.json"
+  },
+  "alpaca_en_demo": {
+    "file_name": "../../../data/alpaca_en_demo.json",
+    "formatting": "alpaca",
+    "columns": {
+      "prompt": "instruction",
+      "query": "input",
+      "response": "output"
+    }
+  },
+  "alpaca_history_demo": {
+    "file_name": "../../../data/alpaca_history_demo.json",
+    "formatting": "alpaca",
+    "columns": {
+      "prompt": "instruction",
+      "query": "input",
+      "response": "output",
+      "history": "history",
+      "system": "system"
+    }
+  }
+}
