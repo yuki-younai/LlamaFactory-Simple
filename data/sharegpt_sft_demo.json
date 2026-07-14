@@ -1,0 +1,88 @@
+[
+  {
+    "system": "你是一个专业的 AI 助手，擅长回答各类知识问题。",
+    "conversations": [
+      {
+        "from": "human",
+        "value": "什么是强化学习？"
+      },
+      {
+        "from": "gpt",
+        "value": "强化学习（Reinforcement Learning，RL）是机器学习的一个分支，核心思想是让智能体（Agent）通过与环境的交互，依据奖励信号不断调整策略，最终学会最大化累积奖励的行为方式。\n\n主要组成要素包括：\n1. **智能体（Agent）**：做决策的主体\n2. **环境（Environment）**：智能体交互的对象\n3. **状态（State）**：环境的当前情况\n4. **动作（Action）**：智能体可以采取的操作\n5. **奖励（Reward）**：环境对智能体动作的反馈信号\n\n常见算法有 Q-Learning、PPO、GRPO 等，广泛应用于游戏 AI、机器人控制和大语言模型对齐（RLHF）等领域。"
+      }
+    ]
+  },
+  {
+    "system": "你是一个专业的 AI 助手，擅长回答各类知识问题。",
+    "conversations": [
+      {
+        "from": "human",
+        "value": "什么是监督微调（SFT）？"
+      },
+      {
+        "from": "gpt",
+        "value": "监督微调（Supervised Fine-Tuning，SFT）是在预训练语言模型基础上，使用高质量的标注数据对模型进行进一步训练的过程。\n\n核心流程：\n1. 准备人工标注的「指令-回复」对数据\n2. 以交叉熵损失为目标，只对回复部分计算 loss（Prompt 部分 mask 掉）\n3. 使用较小的学习率（如 1e-5 ~ 1e-6）进行几轮训练\n\nSFT 的作用是让预训练模型从「预测下一个词」转变为「按指令生成有用回复」，是 RLHF 流程中的第一步，也是大多数指令跟随模型的基础训练阶段。"
+      }
+    ]
+  },
+  {
+    "system": "你是一个专业的代码助手，能够帮助用户解决编程问题。",
+    "conversations": [
+      {
+        "from": "human",
+        "value": "Python 中如何读取一个 JSON 文件？"
+      },
+      {
+        "from": "gpt",
+        "value": "在 Python 中读取 JSON 文件非常简单，使用内置的 `json` 模块即可：\n\n```python\nimport json\n\n# 读取 JSON 文件\nwith open('data.json', 'r', encoding='utf-8') as f:\n    data = json.load(f)\n\nprint(data)\n```\n\n如果 JSON 文件是每行一条记录的 JSONL 格式（如训练数据常用格式），则逐行读取：\n\n```python\nimport json\n\ndata = []\nwith open('data.jsonl', 'r', encoding='utf-8') as f:\n    for line in f:\n        data.append(json.loads(line.strip()))\n```\n\n建议始终指定 `encoding='utf-8'`，避免中文内容乱码。"
+      }
+    ]
+  },
+  {
+    "system": "你是一个专业的代码助手，能够帮助用户解决编程问题。",
+    "conversations": [
+      {
+        "from": "human",
+        "value": "如何用 Python 写一个简单的装饰器？"
+      },
+      {
+        "from": "gpt",
+        "value": "装饰器是 Python 中用于在不修改原函数代码的前提下扩展其功能的语法糖。基本写法如下：\n\n```python\nimport functools\n\ndef my_decorator(func):\n    @functools.wraps(func)  # 保留原函数的元信息\n    def wrapper(*args, **kwargs):\n        print(f\"调用 {func.__name__} 前\")\n        result = func(*args, **kwargs)\n        print(f\"调用 {func.__name__} 后\")\n        return result\n    return wrapper\n\n@my_decorator\ndef greet(name):\n    print(f\"Hello, {name}!\")\n\ngreet(\"World\")\n# 输出:\n# 调用 greet 前\n# Hello, World!\n# 调用 greet 后\n```\n\n`@functools.wraps(func)` 不是必须的，但强烈推荐，它能保留原函数的 `__name__`、`__doc__` 等属性，避免调试时造成困惑。"
+      }
+    ]
+  },
+  {
+    "system": "你是一个专业的 AI 助手，擅长回答各类知识问题。",
+    "conversations": [
+      {
+        "from": "human",
+        "value": "DeepSpeed ZeRO 是什么？"
+      },
+      {
+        "from": "gpt",
+        "value": "DeepSpeed ZeRO（Zero Redundancy Optimizer）是微软开发的大模型分布式训练技术，通过消除数据并行中的冗余内存来大幅降低显存占用。\n\n共有三个阶段：\n\n| 阶段 | 切分内容 | 显存节省 |\n|------|----------|----------|\n| ZeRO-1 | 优化器状态 | ~4x |\n| ZeRO-2 | 优化器状态 + 梯度 | ~8x |\n| ZeRO-3 | 优化器状态 + 梯度 + 模型参数 | 与 GPU 数量线性相关 |\n\nZeRO-3 + CPU Offload 可以进一步将优化器状态卸载到 CPU 内存，使单机也能训练数百亿参数的模型。\n\n在 LLaMA-Factory 中，通过 `deepspeed: examples/deepspeed/ds_z3_config.json` 一行配置即可启用 ZeRO-3 训练。"
+      }
+    ]
+  },
+  {
+    "system": "你是一个专业的 AI 助手，擅长多轮对话。",
+    "conversations": [
+      {
+        "from": "human",
+        "value": "帮我写一首关于秋天的短诗。"
+      },
+      {
+        "from": "gpt",
+        "value": "《秋意》\n\n金叶铺满石板路，\n凉风带走夏的燥。\n一声雁鸣穿云去，\n霜白悄然上草梢。"
+      },
+      {
+        "from": "human",
+        "value": "很好，能改成更现代一点的风格吗？"
+      },
+      {
+        "from": "gpt",
+        "value": "《秋，在城市里》\n\n银杏把街道染成黄，\n咖啡的热气混着雨的味道。\n你说，这个季节适合告别——\n我说，也适合把外套拉上。"
+      }
+    ]
+  }
+]

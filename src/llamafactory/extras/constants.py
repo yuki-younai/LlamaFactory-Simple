@@ -14,7 +14,17 @@
 
 import os
 from collections import OrderedDict, defaultdict
-from enum import StrEnum, unique
+from enum import Enum, unique
+
+# Python 3.10 compatibility: StrEnum was added in Python 3.11
+try:
+    from enum import StrEnum
+except ImportError:
+
+    class StrEnum(str, Enum):
+        pass
+
+
 
 from peft.utils import SAFETENSORS_WEIGHTS_NAME as SAFE_ADAPTER_WEIGHTS_NAME
 from peft.utils import WEIGHTS_NAME as ADAPTER_WEIGHTS_NAME

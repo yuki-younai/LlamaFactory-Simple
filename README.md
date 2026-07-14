@@ -24,15 +24,18 @@ recipe/
 ├── sft_trainer.sh                    # 一键训练脚本（改 GPU 即可用）
 ├── yaml/
 │   ├── qwen_alpaca.yaml              # Alpaca 格式训练配置（含 history 多轮）
-│   └── qwen_openai.yaml              # OpenAI 格式训练配置（含 tool_calls）
+│   ├── qwen_openai.yaml              # OpenAI 格式训练配置（含 tool_calls）
+│   └── qwen_sharegpt.yaml            # ShareGPT 格式训练配置（from/value 多轮对话）
 └── dataset_info/
     ├── alpaca/dataset_info.json      # Alpaca 格式数据集注册
-    └── openai/dataset_info.json      # OpenAI 格式数据集注册
+    ├── openai/dataset_info.json      # OpenAI 格式数据集注册
+    └── sharegpt/dataset_info.json    # ShareGPT 格式数据集注册
 
 data/
 ├── alpaca_en_demo.json               # Alpaca 示例：~52k SFT 数据
 ├── alpaca_history_demo.json          # Alpaca 示例：多轮历史对话数据
-├── openai_sft_demo.json             # OpenAI 示例：对话 + 工具调用数据
+├── openai_sft_demo.json              # OpenAI 示例：对话 + 工具调用数据
+├── sharegpt_sft_demo.json            # ShareGPT 示例：多轮对话数据（from/value 格式）
 └── identity.json                     # 身份认知数据
 
 scripts/
@@ -76,8 +79,41 @@ LoRA 参数在 `full` 模式下自动忽略，无需来回注释。
 | Alpaca (SFT) | `recipe/yaml/qwen_alpaca.yaml` | `data/alpaca_en_demo.json` | 单轮指令微调 |
 | Alpaca (History) | 同上 | `data/alpaca_history_demo.json` | 多轮对话训练 |
 | OpenAI (SFT) | `recipe/yaml/qwen_openai.yaml` | `data/openai_sft_demo.json` | 对话 + tool_call |
+| ShareGPT (SFT) | `recipe/yaml/qwen_sharegpt.yaml` | `data/sharegpt_sft_demo.json` | 多轮对话（RLHF 数据常用格式） |
 
 数据集注册与数据文件分离，注册信息在 `recipe/dataset_info/`，数据文件统一放在 `data/`。
+
+#### ShareGPT 格式说明
+
+ShareGPT 是 RLHF 和 Agentic 训练数据最常用的格式（如 ARPO-SFT-54K 数据集），每条数据结构如下：
+
+```json
+{
+  "system": "（可选）系统提示词",
+  "conversations": [
+    {"from": "human", "value": "用户输入"},
+    {"from": "gpt",   "value": "模型回复"},
+    {"from": "human", "value": "用户继续提问"},
+    {"from": "gpt",   "value": "模型继续回复"}
+  ]
+}
+```
+
+对应的 `dataset_info.json` 注册方式：
+
+```json
+{
+  "your_dataset": {
+    "file_name": "path/to/data.json",
+    "formatting": "sharegpt",
+    "columns": { "messages": "conversations", "system": "system" },
+    "tags": {
+      "role_tag": "from", "content_tag": "value",
+      "user_tag": "human", "assistant_tag": "gpt"
+    }
+  }
+}
+```
 
 ### 4. 训练数据可视化
 
@@ -88,6 +124,13 @@ export PYTHONPATH=$(pwd)/src:$PYTHONPATH
 python scripts/train_data_show.py \
     --dataset_dir recipe/dataset_info/alpaca \
     --dataset alpaca_history_demo \
+    --model Qwen/Qwen2.5-1.5B-Instruct \
+    --template qwen
+
+# 查看 ShareGPT 格式数据
+python scripts/train_data_show.py \
+    --dataset_dir recipe/dataset_info/sharegpt \
+    --dataset sharegpt_sft_demo \
     --model Qwen/Qwen2.5-1.5B-Instruct \
     --template qwen
 
