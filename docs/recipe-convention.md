@@ -24,10 +24,11 @@ LlamaFactory-Simple/
 │   ├── run_alpaca_sft_demo.sh        # 具体任务的启动脚本（按任务复制 sft_trainer.sh 修改）
 │   ├── split_arpo_sft.py             # 数据处理/拆分类脚本，与特定数据集配套
 │   ├── yaml/                         # 训练配置文件（每个训练任务一个 yaml）
-│   │   ├── qwen_alpaca.yaml
-│   │   ├── qwen_openai.yaml
-│   │   ├── qwen_sharegpt.yaml
-│   │   └── qwen_arpo_sft.yaml
+│   │   ├── qwen_alpaca_text_sft_demo.yaml       # alpaca + 文本（demo）
+│   │   ├── qwen_openai_text_sft_demo.yaml       # openai + 文本（demo）
+│   │   ├── qwen_sharegpt_text_sft_demo.yaml     # sharegpt + 文本（demo）
+│   │   ├── qwen_sharegpt_image_sft_demo.yaml    # sharegpt + 图像（demo）
+│   │   └── qwen_arpo_sft.yaml               # sharegpt + 文本（正式训练）
 │   └── dataset_info/                 # 数据集注册表，按 formatting 类型分子目录
 │       ├── alpaca/dataset_info.json
 │       ├── openai/dataset_info.json
@@ -59,13 +60,16 @@ LlamaFactory-Simple/
 
 ### 2.1 命名规范
 
-文件名格式：`<模型简称>_<数据格式或任务名>.yaml`，例如：
+**Demo 配置文件**（数据指向 `data/` 下的本地示例数据）：`qwen_{数据格式}_{模态类型}_demo.yaml`
+**正式训练配置文件**：`qwen_{任务名}.yaml`（数据指向共享存储的大规模数据集）
 
 | 文件名 | 含义 |
 |---|---|
-| `qwen_alpaca.yaml` | Qwen 系列模型 + alpaca 格式数据 |
-| `qwen_sharegpt.yaml` | Qwen 系列模型 + sharegpt 格式数据 |
-| `qwen_openai.yaml` | Qwen 系列模型 + openai 格式数据（含 tool_calls） |
+| `qwen_alpaca_text_sft_demo.yaml` | Qwen + alpaca 格式 + 文本 |
+| `qwen_openai_text_sft_demo.yaml` | Qwen + openai 格式 + 文本（含 tool_calls） |
+| `qwen_sharegpt_text_sft_demo.yaml` | Qwen + sharegpt 格式 + 文本 |
+| `qwen_sharegpt_image_sft_demo.yaml` | Qwen + sharegpt 格式 + 图像（qwen2_vl） |
+| `qwen_arpo_sft.yaml` | 正式训练任务：ARPO-SFT（sharegpt + 文本） |
 | `qwen_arpo_sft.yaml` | Qwen 系列模型 + ARPO-SFT 具体任务（任务名而非纯格式名） |
 
 新增任务时优先复制一份最接近的已有 yaml（同 stage / 同数据格式）再改，而不是从零手写，
@@ -128,19 +132,33 @@ bf16: true
 ddp_timeout: 180000000
 ```
 
-### 2.3 ⚠️ `output_dir` 必须写绝对路径，且必须与启动脚本里的路径变量保持一致
+### 2.3 ⚠️ `output_dir` 必须以启动脚本的 `OUTPUT_DIR` 为唯一事实来源
 
 **这是本仓库最容易踩的坑，务必遵守：**
 
-- **真正决定训练产物保存位置的是 yaml 里的 `output_dir` 字段**，而不是 `.sh` 脚本里声明的
-  `OUTPUT_DIR` 变量。`.sh` 脚本里的 `OUTPUT_DIR` 变量**默认只用于 `mkdir -p` 预创建目录，
-  并不会被传给训练进程**，除非显式在启动命令里追加 `output_dir=${OUTPUT_DIR}` 覆盖（见 §4.3）。
-- 如果 yaml 里 `output_dir` 写成相对路径（如 `checkpoints/qwen_arpo_sft`），产物会保存到
-  **运行 `.sh` 脚本时的当前工作目录**下的该相对路径，很容易和你以为的"共享存储路径"不一致。
+- **`.sh` 脚本里的 `OUTPUT_DIR` 变量不会自动传给训练进程**，它默认只用于 `mkdir -p`
+  预创建目录；真正决定训练产物保存位置的是 yaml 里的 `output_dir` 字段。如果两处路径
+  手动维护，很容易出现"脚本建了一个目录、训练却写到另一个（yaml 里写死的相对/绝对）
+  目录"的错位。
+- **本仓库已在 `recipe/sft_trainer.sh` 中通过 CLI 覆盖参数解决此问题，务必照此实现**：
+  在训练命令末尾追加 `output_dir=${OUTPUT_DIR}`（OmegaConf `key=value` 形式），
+  LLaMA-Factory 的 `hparams/parser.py::read_args()` 会用
+  `OmegaConf.merge(dict_config, override_config)` 将其合并进 yaml 配置，且
+  **命令行值优先级高于 yaml 里的同名字段**，因此 yaml 的 `output_dir` 会被自动覆盖，
+  无需手动同步两处：
+  ```bash
+  python -m torch.distributed.run ... \
+           ${TRAIN_SCRIPT} \
+           ${TRAIN_ARGS} \
+           output_dir=${OUTPUT_DIR} 2>&1 | tee training.log
+  ```
 - **规范要求**：
-  1. `output_dir` 必须写**绝对路径**，禁止在正式训练任务（非 demo）中使用相对路径；
-  2. 该绝对路径必须与对应 `.sh` 脚本中 `OUTPUT_DIR` 变量的值**完全一致**（哪怕 `.sh` 里
-     只用它来 `mkdir -p`），避免"脚本建了一个目录、训练却写到另一个目录"的错位；
+  1. 所有新增/修改的 `.sh` 启动脚本，训练命令末尾**必须**追加 `output_dir=${OUTPUT_DIR}`
+     这一 CLI 覆盖，让 `OUTPUT_DIR` 变量成为唯一事实来源；
+  2. yaml 里的 `output_dir` 字段仍应填写一个合理的绝对路径（作为"直接用
+     `llamafactory-cli train xxx.yaml` 手动跑、不经过 `.sh` 脚本"时的默认值），
+     但**不需要**再手动保证它与 `.sh` 里的 `OUTPUT_DIR` 完全一致——CLI 覆盖会保证
+     实际生效的路径始终以 `OUTPUT_DIR` 为准；
   3. demo/快速实验（跑 `data/` 下的示例数据）允许用相对路径 `checkpoints/<name>`，
      产物落在仓库本地 `checkpoints/` 下即可，不需要额外清理共享存储。
 
@@ -261,8 +279,8 @@ PROC_PER_NODE=${NUM_GPU}
 MASTER_ADDR="127.0.0.1"
 MASTER_PORT=29501            # 多任务同机并跑时必须改成不同端口，避免冲突
 
-# Output directory（必须与对应 yaml 的 output_dir 保持完全一致，见 §2.3）
-OUTPUT_DIR="<与 yaml output_dir 相同的绝对路径>"
+# Output directory（唯一事实来源，训练命令会通过 CLI 覆盖强制生效，见 §2.3/§4.3）
+OUTPUT_DIR="<绝对路径>"
 mkdir -p ${OUTPUT_DIR}
 
 TRAIN_SCRIPT="./src/llamafactory/launcher.py"
@@ -274,7 +292,8 @@ python -m torch.distributed.run --nnodes ${NNODES} \
          --master_addr ${MASTER_ADDR} \
          --master_port ${MASTER_PORT} \
          ${TRAIN_SCRIPT} \
-         ${TRAIN_ARGS} 2>&1 | tee training.log
+         ${TRAIN_ARGS} \
+         output_dir=${OUTPUT_DIR} 2>&1 | tee training.log
 ```
 
 ### 4.2 命名与复用
@@ -286,20 +305,45 @@ python -m torch.distributed.run --nnodes ${NNODES} \
 - 用 `python -m torch.distributed.run` 而不是直接用 `torchrun` 命令，避免部分环境下
   `torchrun: command not found` 的问题。
 
-### 4.3 推荐改进：用命令行覆盖代替"双处手动同步"
+### 4.3 强制要求：训练命令末尾必须追加 `output_dir=${OUTPUT_DIR}`
 
-为避免 §2.3 提到的 `OUTPUT_DIR`（脚本变量）与 `output_dir`（yaml 字段）不一致的问题，
-新脚本推荐在训练命令后追加 `key=value` 覆盖参数，让脚本变量真正生效：
+`recipe/sft_trainer.sh` 已实现此写法，**所有新建/复制的启动脚本必须保留这一行**，
+不得删除或还原成"只用 `OUTPUT_DIR` 变量 `mkdir -p`、不传给训练进程"的旧写法：
 
 ```bash
 ${TRAIN_ARGS} output_dir=${OUTPUT_DIR} 2>&1 | tee training.log
 ```
 
-LLaMA-Factory 的 launcher 支持"yaml 文件 + 命令行 key=value"的组合方式，命令行值会覆盖
-yaml 中同名字段。**新建脚本时优先采用这种写法**；已有脚本可保留现状，但改动时应顺手改为
-此写法。
+原理：LLaMA-Factory 的 `hparams/parser.py::read_args()` 检测到第一个参数是 `.yaml`
+文件时，会用 `OmegaConf.from_cli(sys.argv[2:])` 解析后续所有 `key=value`，再通过
+`OmegaConf.merge(dict_config, override_config)` 合并进 yaml 配置，且**命令行值
+优先级高于 yaml 字段**。因此只要保留这一行，`OUTPUT_DIR` 变量就是唯一事实来源，
+yaml 里 `output_dir` 写什么都会被覆盖，无需再手动同步两处。
 
-### 4.4 GPU 占位收尾（可选约定）
+同理，其他任何需要"脚本变量驱动、覆盖 yaml 默认值"的场景（如临时改
+`per_device_train_batch_size`、`learning_rate` 做快速实验），都可以用同样的
+`key=value` 追加方式，不需要为此新建一份 yaml。
+
+### 4.4 断点续训（Resume）：复用 HF Trainer 原生的 `resume_from_checkpoint=True`
+
+`recipe/sft_trainer.sh` 已实现自动续训，只用一行 shell 判断 + 原生框架能力，不重复实现
+checkpoint 查找逻辑：
+
+```bash
+RESUME_ARGS=""
+ls -d ${OUTPUT_DIR}/checkpoint-* >/dev/null 2>&1 && RESUME_ARGS="resume_from_checkpoint=true"
+```
+
+原理：`transformers.Trainer.train(resume_from_checkpoint=...)` 原生支持传布尔值
+`True`——此时会自动调用 `get_last_checkpoint(output_dir)` 找最新 checkpoint 续训；
+若传 `True` 但目录下没有任何 checkpoint 会直接报错，因此 shell 先用
+`ls -d ${OUTPUT_DIR}/checkpoint-*` 判断有没有 checkpoint，有才传
+`resume_from_checkpoint=true`（CLI 覆盖，OmegaConf 会解析成布尔值），没有则不传，
+自然走全新训练。**该机制与 yaml 里 `overwrite_output_dir` 的取值无关**。
+
+新建/复制启动脚本时，保留这两行 + 训练命令末尾的 `${RESUME_ARGS}` 即可。
+
+### 4.5 GPU 占位收尾（可选约定）
 
 部分脚本在训练结束后会 `cd` 到 `helphub` 目录跑 `gpu_hold.sh` 占位防止 GPU 被抢占，
 这是团队约定的收尾动作，非必须；若新增脚本需要此行为，直接照抄现有脚本的最后两行即可，
@@ -342,8 +386,8 @@ python scripts/train_data_show.py ... --stages 4,5
 - [ ] 在 `recipe/dataset_info/<formatting>/dataset_info.json` 新增一个 key
 - [ ] 复制最相近的 yaml 到 `recipe/yaml/<模型>_<任务名>.yaml`，按 §2 五段式规范修改字段
 - [ ] `output_dir` 使用绝对路径
-- [ ] 复制/复用 `.sh` 启动脚本，确认 `OUTPUT_DIR` 变量与 yaml 的 `output_dir` 一致
-      （或改用 §4.3 的命令行覆盖写法）
+- [ ] 复制/复用 `.sh` 启动脚本，确认训练命令末尾保留 `output_dir=${OUTPUT_DIR}` 覆盖（§4.3）
+      与 `${RESUME_ARGS}` 断点续训覆盖（§4.4）
 - [ ] 用 `scripts/train_data_show.py` 验证数据解析正确
 - [ ] 确认 `MASTER_PORT` 与其他正在跑的任务不冲突（多任务同机场景）
 - [ ] 训练日志通过 `tee training.log` 落盘，不要静默丢弃输出
@@ -354,7 +398,8 @@ python scripts/train_data_show.py ... --stages 4,5
 
 | 现象 | 根因 | 规避方式 |
 |---|---|---|
-| 训练产物保存到了 `checkpoints/xxx`，而不是共享存储里预期的路径 | yaml 的 `output_dir` 是相对路径 / 与 `.sh` 里 `OUTPUT_DIR` 不一致 | 见 §2.3，`output_dir` 用绝对路径且与脚本变量保持一致，或用 §4.3 命令行覆盖 |
+| 训练产物保存到了 `checkpoints/xxx`，而不是共享存储里预期的路径 | yaml 的 `output_dir` 是相对路径，且 `.sh` 里的 `OUTPUT_DIR` 变量没有真正传给训练进程 | **已在 `recipe/sft_trainer.sh` 中修复**：训练命令末尾追加 `output_dir=${OUTPUT_DIR}` CLI 覆盖（见 §2.3/§4.3）。新脚本必须保留此写法 |
+| 训练中断后重跑脚本没有自动续训，从 step 0 重新开始 | yaml 里 `overwrite_output_dir: true` 会跳过框架自身的自动续训检测（`hparams/parser.py` 仅在 `overwrite_output_dir=false` 且未显式指定 `resume_from_checkpoint` 时才自动查找） | **已在 `recipe/sft_trainer.sh` 中修复**：`ls` 判断 `OUTPUT_DIR` 下有无 `checkpoint-*`，有则传 `resume_from_checkpoint=true` 触发 HF Trainer 原生自动续训，与 `overwrite_output_dir` 取值无关（见 §4.4） |
 | 跨盘 `mv`/`mkdir` 大模型文件非常慢，甚至报 `Disk quota exceeded` | `/apdcephfs*` 类路径为不同挂载点的网络文件系统（ceph-fuse），跨挂载点 `mv` 本质是"整份拷贝+删源"，且部分共享路径有容量配额 | 大文件迁移前先用 `df -h`/`du -sh` 确认目标路径剩余配额；用 `rsync -ah --info=progress2` 观察进度，确认完整后再删源目录 |
 | 同机多任务训练互相报端口冲突 | 多个 `.sh` 脚本用了相同的 `MASTER_PORT` | 新任务务必更换 `MASTER_PORT` |
 | LoRA/QLoRA 参数写了但没生效 / 报错 | `finetuning_type: full` 时 LoRA 相关字段会被忽略，需要确认 `finetuning_type` 是否为 `lora` | 检查 yaml 中 `finetuning_type` 与预期一致 |

@@ -26,5 +26,51 @@
       "user_tag": "human",
       "assistant_tag": "gpt"
     }
+  },
+  "sharegpt_image_sft_data": {
+    "file_name": "../../../data/sharegpt_image_sft_data.json",
+    "formatting": "sharegpt",
+    "columns": {
+      "messages": "conversations",
+      "images": "images",
+      "system": "system"
+    },
+    "tags": {
+      "role_tag": "from",
+      "content_tag": "value",
+      "user_tag": "human",
+      "assistant_tag": "gpt",
+      "system_tag": "system"
+    }
+  },
+  "adatooler_v_sft": {
+    "file_name": "/apdcephfs_hldy/share_304318596/weiyangguo/Datasets/AdaTooler-V/adatooler_v_sft.json",
+    "formatting": "sharegpt",
+    "columns": {
+      "messages": "conversations",
+      "images": "images",
+      "system": "system"
+    },
+    "tags": {
+      "role_tag": "from",
+      "content_tag": "value",
+      "user_tag": "human",
+      "assistant_tag": "gpt",
+      "system_tag": "system"
+    }
+  },
+  "pyvision_image_sft": {
+    "file_name": "/apdcephfs/private_weiyangguo/Agent-RL/Datasets/PyVision-Image-SFT-Data/pyvision_image_sft_data.json",
+    "formatting": "sharegpt",
+    "columns": {
+      "messages": "conversations",
+      "images": "images"
+    },
+    "tags": {
+      "role_tag": "from",
+      "content_tag": "value",
+      "user_tag": "human",
+      "assistant_tag": "gpt"
+    }
   }
 }

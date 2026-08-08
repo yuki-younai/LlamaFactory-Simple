@@ -23,9 +23,11 @@ bash recipe/sft_trainer.sh
 recipe/
 ├── sft_trainer.sh                    # 一键训练脚本（改 GPU 即可用）
 ├── yaml/
-│   ├── qwen_alpaca.yaml              # Alpaca 格式训练配置（含 history 多轮）
-│   ├── qwen_openai.yaml              # OpenAI 格式训练配置（含 tool_calls）
-│   └── qwen_sharegpt.yaml            # ShareGPT 格式训练配置（from/value 多轮对话）
+│   ├── qwen_alpaca_text_sft_demo.yaml    # Alpaca 格式 + 文本模态（含 history 多轮）
+│   ├── qwen_openai_text_sft_demo.yaml    # OpenAI 格式 + 文本模态（含 tool_calls）
+│   ├── qwen_sharegpt_text_sft_demo.yaml  # ShareGPT 格式 + 文本模态（from/value 多轮对话）
+│   ├── qwen_sharegpt_image_sft_demo.yaml # ShareGPT 格式 + 图像模态（qwen2_vl）
+│   └── qwen_arpo_sft.yaml            # 正式训练任务: ARPO-SFT
 └── dataset_info/
     ├── alpaca/dataset_info.json      # Alpaca 格式数据集注册
     ├── openai/dataset_info.json      # OpenAI 格式数据集注册
@@ -76,10 +78,11 @@ LoRA 参数在 `full` 模式下自动忽略，无需来回注释。
 
 | 格式 | 配置文件 | 示例数据 | 适用场景 |
 |------|---------|---------|---------|
-| Alpaca (SFT) | `recipe/yaml/qwen_alpaca.yaml` | `data/alpaca_en_demo.json` | 单轮指令微调 |
+| Alpaca (SFT) | `recipe/yaml/qwen_alpaca_text_sft_demo.yaml` | `data/alpaca_en_demo.json` | 单轮指令微调 |
 | Alpaca (History) | 同上 | `data/alpaca_history_demo.json` | 多轮对话训练 |
-| OpenAI (SFT) | `recipe/yaml/qwen_openai.yaml` | `data/openai_sft_demo.json` | 对话 + tool_call |
-| ShareGPT (SFT) | `recipe/yaml/qwen_sharegpt.yaml` | `data/sharegpt_sft_demo.json` | 多轮对话（RLHF 数据常用格式） |
+| OpenAI (SFT) | `recipe/yaml/qwen_openai_text_sft_demo.yaml` | `data/openai_sft_demo.json` | 对话 + tool_call |
+| ShareGPT (SFT, text) | `recipe/yaml/qwen_sharegpt_text_sft_demo.yaml` | `data/sharegpt_sft_demo.json` | 多轮对话（RLHF 数据常用格式） |
+| ShareGPT (SFT, image) | `recipe/yaml/qwen_sharegpt_image_sft_demo.yaml` | — | 多模态视觉对话 |
 
 数据集注册与数据文件分离，注册信息在 `recipe/dataset_info/`，数据文件统一放在 `data/`。
 

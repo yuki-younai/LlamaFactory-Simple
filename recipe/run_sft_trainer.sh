@@ -23,11 +23,15 @@ OUTPUT_DIR="/apdcephfs_hldy/share_304318596/weiyangguo/ARLSystem/Qwen2.5-7B-Inst
 # Create output directory if it doesn't exist
 mkdir -p ${OUTPUT_DIR}
 
+# Auto-resume: if OUTPUT_DIR already has a checkpoint, let HF Trainer resume from it natively
+RESUME_ARGS=""
+ls -d ${OUTPUT_DIR}/checkpoint-* >/dev/null 2>&1 && RESUME_ARGS="resume_from_checkpoint=true"
+
 # Path to the training script
 TRAIN_SCRIPT="./src/llamafactory/launcher.py"
 
 # Path to the training argument configuration file
-TRAIN_ARGS="recipe/yaml/qwen_sharegpt.yaml"
+TRAIN_ARGS="recipe/yaml/qwen_arpo_sft.yaml"
 
 # Command to launch training
 # Use python -m to avoid 'torchrun: command not found' issues
@@ -38,7 +42,9 @@ python -m torch.distributed.run --nnodes ${NNODES} \
          --master_addr ${MASTER_ADDR} \
          --master_port ${MASTER_PORT} \
          ${TRAIN_SCRIPT} \
-         ${TRAIN_ARGS} 2>&1 | tee training.log
+         ${TRAIN_ARGS} \
+         output_dir=${OUTPUT_DIR} \
+         ${RESUME_ARGS} 2>&1 | tee training.log
 
 # Optionally enable logging redirection
 # exec >> ${OUTPUT_DIR}/training.log 2>&1

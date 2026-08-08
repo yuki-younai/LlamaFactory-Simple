@@ -13,5 +13,18 @@
       "observation_tag": "tool",
       "system_tag": "system"
     }
+  },
+  "retool_sft": {
+    "file_name": "/apdcephfs/private_weiyangguo/Agent-RL/Datasets/ReTool-SFT/train_2000.parquet",
+    "formatting": "openai",
+    "columns": {
+      "messages": "messages"
+    },
+    "tags": {
+      "role_tag": "role",
+      "content_tag": "content",
+      "user_tag": "user",
+      "assistant_tag": "assistant"
+    }
   }
 }
