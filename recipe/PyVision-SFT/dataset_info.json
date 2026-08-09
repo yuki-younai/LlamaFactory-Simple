@@ -1,0 +1,16 @@
+{
+  "pyvision_image_sft": {
+    "file_name": "/apdcephfs/private_weiyangguo/Agent-RL/Datasets/PyVision-Image-SFT-Data/pyvision_image_sft_data.json",
+    "formatting": "sharegpt",
+    "columns": {
+      "messages": "conversations",
+      "images": "images"
+    },
+    "tags": {
+      "role_tag": "from",
+      "content_tag": "value",
+      "user_tag": "human",
+      "assistant_tag": "gpt"
+    }
+  }
+}

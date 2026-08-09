@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Training runtime artifacts
+training.log
+*.log
+checkpoints/
+
+# Datasets / models (large, kept on shared storage)
+data/*.arrow
+*.safetensors
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store

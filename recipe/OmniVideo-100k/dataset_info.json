@@ -1,0 +1,47 @@
+{
+  "omnivideo_7b_sft": {
+    "file_name": "/apdcephfs_hldy/share_304318596/weiyangguo/Datasets/OmniVideo-100K/omnivideo_openai.jsonl",
+    "formatting": "openai",
+    "columns": {
+      "messages": "messages",
+      "videos": "videos",
+      "audios": "audios"
+    },
+    "tags": {
+      "role_tag": "role",
+      "content_tag": "content",
+      "user_tag": "user",
+      "assistant_tag": "assistant"
+    }
+  },
+  "omnivideo_30b_sft": {
+    "file_name": "/apdcephfs_hldy/share_304318596/weiyangguo/Datasets/OmniVideo-100K/omnivideo_openai.jsonl",
+    "formatting": "openai",
+    "columns": {
+      "messages": "messages",
+      "videos": "videos",
+      "audios": "audios"
+    },
+    "tags": {
+      "role_tag": "role",
+      "content_tag": "content",
+      "user_tag": "user",
+      "assistant_tag": "assistant"
+    }
+  },
+  "omnivideo_7b_sft_1000": {
+    "file_name": "/apdcephfs_hldy/share_304318596/weiyangguo/Datasets/OmniVideo-100K/omnivideo_openai_1000.jsonl",
+    "formatting": "openai",
+    "columns": {
+      "messages": "messages",
+      "videos": "videos",
+      "audios": "audios"
+    },
+    "tags": {
+      "role_tag": "role",
+      "content_tag": "content",
+      "user_tag": "user",
+      "assistant_tag": "assistant"
+    }
+  }
+}

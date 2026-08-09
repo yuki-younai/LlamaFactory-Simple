@@ -47,7 +47,7 @@ head -5 <path>
 
 ### 2.1 查看已有 demo 配置
 
-`recipe/yaml/` 下的 demo 配置文件覆盖了以下标准场景：
+`recipe/Demo-Test/yaml/` 下的 demo 配置文件覆盖了以下标准场景：
 
 | Demo 配置 | 数据格式 | 模态 | 对应 dataset_info key |
 |---|---|---|---|
@@ -64,7 +64,8 @@ head -5 <path>
 
 ### 2.3 编写数据转换脚本（如需要）
 
-转换脚本放在 `recipe/` 下，命名规范：`convert_<源格式>_to_<目标格式>.py`
+转换脚本放在该任务的**自包含目录** `recipe/<任务名>/` 下，命名规范：`convert_<源格式>_to_<目标格式>.py`
+（参考 `recipe/OmniVideo-100k/convert_omnivideo_to_openai.py`）。
 
 常见转换场景：
 - **字段名不一致**：映射字段名（如 `role`→`from`, `content`→`value`）
@@ -72,7 +73,7 @@ head -5 <path>
 - **嵌套结构不同**：flatten/unwrap 重组
 - **文件格式转换**：`.jsonl` ↔ `.json`
 
-转换后的数据文件存放在 `data/` 下。
+转换后的数据文件存放在共享存储（绝对路径），在 `dataset_info.json` 里引用。
 
 ---
 
@@ -80,13 +81,14 @@ head -5 <path>
 
 ### 3.1 确定注册位置
 
-根据转换后的数据格式，在对应的 `recipe/dataset_info/<formatting>/dataset_info.json` 中新增一个 key：
+新建任务时，在**任务自包含目录** `recipe/<任务名>/dataset_info.json` 中新增一个 key（正式任务数据用绝对路径；demo 数据放 `data/` 用相对路径 `../../../../data/<file>.json`，注册在 `recipe/Demo-Test/dataset_info/<format>/dataset_info.json`）：
 
 ```
-recipe/dataset_info/
-├── alpaca/dataset_info.json     ← alpaca 格式数据集注册
-├── openai/dataset_info.json     ← openai 格式数据集注册
-└── sharegpt/dataset_info.json   ← sharegpt 格式数据集注册
+recipe/<任务名>/
+├── dataset_info.json        ← 本任务的数据集注册（正式任务，绝对路径）
+├── qwen_<任务名>.yaml
+├── run_<任务名>_trainer.sh
+└── README.md
 ```
 
 ### 3.2 注册模板
@@ -109,7 +111,7 @@ recipe/dataset_info/
 ```
 
 **路径规则**：
-- **仓库内小型 demo 数据**：`"../../../data/<file>.json"`（dataset_info.json 向上三级回到仓库根目录）
+- **仓库内小型 demo 数据**：`"../../../../data/<file>.json"`（Demo-Test 的 dataset_info 向上四级回仓库根；正式任务用绝对路径）
 - **大规模/生产数据**：写绝对路径，如 `"/apdcephfs_hldy/.../xxx.json"`
 
 **多模态数据**：有 `images`/`videos`/`audios` 字段时，在 `columns` 中额外声明：
@@ -126,7 +128,7 @@ recipe/dataset_info/
 
 ### 4.1 选择基线模板
 
-复制最接近的 demo yaml（`recipe/yaml/qwen_{format}_{modality}_sft_demo.yaml`），
+复制最接近的 demo yaml（`recipe/Demo-Test/yaml/qwen_{format}_{modality}_sft_demo.yaml`），
 按 §2.1 表格选择对应格式+模态的配置作为骨架。
 
 ### 4.2 必须修改的字段
@@ -143,12 +145,12 @@ finetuning_type: full                          # full / lora，按用户需求
 deepspeed: examples/deepspeed/ds_z3_config.json  # full 用 z3, lora 注释掉
 
 ### dataset
-dataset_dir: recipe/dataset_info/<formatting>  # 对应的格式子目录
+dataset_dir: recipe/<任务名>   # 任务自包含目录（含 dataset_info.json）
 dataset: <新注册的 key>                        # Phase 3 中注册的 key
 template: qwen                                 # 文本用 qwen，图像用 qwen2_vl
 cutoff_len: <按数据长度设置，长轨迹需调大>
 # ⚠️ 多模态数据（含 images/videos/audios）必须加 media_dir，指向多媒体文件所在目录
-# 不设置时默认等于 dataset_dir（如 recipe/dataset_info/sharegpt），会导致路径解析错误
+# 不设置时默认等于 dataset_dir，会导致路径解析错误
 media_dir: <多媒体文件所在目录，绝对路径或相对路径>
 
 ### output
@@ -169,9 +171,9 @@ Demo 配置：`qwen_{格式}_{模态}_sft_demo.yaml`（如 `qwen_sharegpt_text_s
 
 ### 5.1 选择或创建启动脚本
 
-- **复用模板**：优先复制 `recipe/sft_trainer.sh` 作为基础
-- **仅 demo 验证**：可使用 `recipe/run_alpaca_sft_demo.sh` 改造
-- **放 `recipe/tests/` 下**：需批量验证 demo 配置时，参考 `recipe/tests/test_*.sh`
+- **复用模板**：优先复制已有任务的 `recipe/<任务名>/run_*_trainer.sh` 作为基础
+- **仅 demo 验证**：参考 `recipe/Demo-Test/test_*_demo.sh` 改造
+- **批量验证 demo**：参考 `recipe/Demo-Test/test_*_demo.sh`
 
 ### 5.2 必须修改的变量
 
@@ -193,7 +195,7 @@ mkdir -p ${OUTPUT_DIR}
 RESUME_ARGS=""
 ls -d ${OUTPUT_DIR}/checkpoint-* >/dev/null 2>&1 && RESUME_ARGS="resume_from_checkpoint=true"
 
-TRAIN_ARGS="recipe/yaml/<新 yaml 文件>"
+TRAIN_ARGS="recipe/<任务名>/<新 yaml 文件>"
 
 python -m torch.distributed.run ... \
          ${TRAIN_SCRIPT} \
@@ -207,8 +209,8 @@ python -m torch.distributed.run ... \
 
 ### 5.4 脚本命名规范
 
-- 正式训练：`recipe/sft_trainer.sh`（复用）或 `recipe/run_<任务名>_trainer.sh`
-- Demo/测试：`recipe/tests/test_qwen_{格式}_{模态}_sft_demo.sh`
+- 正式训练：`recipe/<任务名>/run_<任务名>_trainer.sh`
+- Demo/测试：`recipe/Demo-Test/test_qwen_{格式}_{模态}_sft_demo.sh`
 
 ---
 
@@ -221,7 +223,7 @@ python -m torch.distributed.run ... \
 ```bash
 export PYTHONPATH=$(pwd)/src:$PYTHONPATH
 python scripts/train_data_show.py \
-    --dataset_dir recipe/dataset_info/<formatting> \
+    --dataset_dir recipe/Demo-Test/dataset_info/<formatting> \
     --dataset <新注册的 key> \
     --model <model_name_or_path> \
     --template <template>
@@ -255,14 +257,14 @@ python scripts/train_data_show.py \
 
 ```
 ## 文件变更
-- 新增: recipe/yaml/qwen_xxx.yaml
-- 新增: recipe/run_xxx_trainer.sh
-- 修改: recipe/dataset_info/sharegpt/dataset_info.json（新增 key: xxx）
-- 新增: recipe/convert_xxx.py（格式转换脚本）
+- 新增: recipe/<任务名>/qwen_xxx.yaml
+- 新增: recipe/<任务名>/run_xxx_trainer.sh
+- 新增/修改: recipe/<任务名>/dataset_info.json（新增 key: xxx）
+- 新增: recipe/<任务名>/convert_xxx.py（格式转换脚本）
 
 ## 启动命令
 cd /apdcephfs/private_weiyangguo/Agent-RL/LlamaFactory-Simple
-bash recipe/run_xxx_trainer.sh
+bash recipe/<任务名>/run_xxx_trainer.sh
 
 ## 数据概况
 - 格式: ShareGPT，6880 条样本

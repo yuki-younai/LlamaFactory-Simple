@@ -139,6 +139,15 @@ def load_model(
     init_kwargs = _get_init_kwargs(model_args)
     config = load_config(model_args)
     patch_config(config, tokenizer, model_args, init_kwargs, is_trainable)
+    # Qwen2.5-Omni / Qwen3-Omni: 训练只保留 thinker（理解模块），不加载 talker/token2wav（语音生成）。
+    # 设 enable_audio_output=False 可在 from_pretrained 时跳过 token2wav (BigVGAN) 的构建，
+    # 从而避开 BigVGAN 的 kaiser_sinc_filter1d 在 __init__ 时与 DeepSpeed 0.17+ ZeRO-3 eager
+    # partition 的 "cuda:X and cpu" device 冲突。加载后 loader 仍会 model=model.thinker 丢弃 talker，
+    # 故跳过 token2wav 不影响训练，反而省显存、加速加载。OmniVideo 文本 QA 任务无需语音输出。
+    if getattr(config, "model_type", None) in ("qwen2_5_omni", "qwen3_omni_moe"):
+        if hasattr(config, "enable_audio_output"):
+            setattr(config, "enable_audio_output", False)
+            logger.info_rank0("Disabled enable_audio_output for omni model: skip talker/token2wav to avoid ZeRO-3 init conflict.")
     apply_liger_kernel(config, model_args, is_trainable, require_logits=(finetuning_args.stage not in ["pt", "sft"]))
 
     model = None

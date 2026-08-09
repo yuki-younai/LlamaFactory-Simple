@@ -8,7 +8,7 @@
 用法:
     export PYTHONPATH=$(pwd)/src:$PYTHONPATH
     python scripts/train_data_show.py \
-        --dataset_dir recipe/dataset_info/alpaca \
+        --dataset_dir recipe/Demo-Test/dataset_info/alpaca \
         --dataset alpaca_history_demo \
         --model Qwen/Qwen2.5-1.5B-Instruct \
         --template qwen \

@@ -1,6 +1,9 @@
 # LLaMA Factory (Customized)
 
-基于 [LLaMA-Factory](https://github.com/hiyouga/LLaMA-Factory) 的定制增强版本，提供一键训练脚本、多格式数据范例和训练数据可视化工具。
+基于 [LLaMA-Factory](https://github.com/hiyouga/LLaMA-Factory) **v0.9.5** 的定制增强版本，提供一键训练脚本、多格式数据范例和训练数据可视化工具。
+
+> **上游版本要求**：`LLaMA-Factory == v0.9.5`（[release 链接](https://github.com/hiyouga/LLaMA-Factory/releases/tag/v0.9.5)）。
+> v0.9.5 支持 Qwen 系列完整模板（`qwen`/`qwen2_vl`/`qwen2_omni`）、`media_dir` 多模态路径、`full/lora/qlora` 三种微调模式及 DeepSpeed Z3 等本仓库所需的关键特性。
 
 ## 快速开始
 

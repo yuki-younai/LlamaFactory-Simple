@@ -1,0 +1,52 @@
+### model
+model_name_or_path: /apdcephfs_hldy/share_304318596/weiyangguo/models/Qwen3-1.7B
+trust_remote_code: true
+
+### method
+stage: sft
+do_train: true
+
+# --- 微调模式: full / lora（切换这里即可，lora 相关参数在 full 模式下自动忽略） ---
+finetuning_type: full
+
+# deepspeed: 推荐 full 用 z3，lora 用 z2 或注释掉
+deepspeed: examples/deepspeed/ds_z3_config.json
+
+# LoRA 参数（仅 finetuning_type=lora 时生效）
+lora_rank: 8
+lora_alpha: 16
+lora_dropout: 0.0
+lora_target: all
+# use_rslora: false
+# use_dora: false
+# loraplus_lr_ratio: null
+
+# QLoRA 量化参数（LoRA + 显存不足时取消注释）
+# quantization_bit: 4
+# quantization_method: bnb
+
+### dataset
+dataset_dir: recipe/Demo-Test/dataset_info/alpaca
+dataset: alpaca_history_demo
+template: qwen
+cutoff_len: 2048
+preprocessing_num_workers: 16
+overwrite_cache: true
+mask_history: false               # 只训练最后一轮，history 回答不参与 loss（默认 false）
+
+### output
+output_dir: checkpoints/qwen
+logging_steps: 10
+save_steps: 500
+plot_loss: true
+overwrite_output_dir: true
+
+### train
+per_device_train_batch_size: 1
+gradient_accumulation_steps: 8
+learning_rate: 1.0e-5
+num_train_epochs: 3
+lr_scheduler_type: cosine
+warmup_ratio: 0.1
+bf16: true
+ddp_timeout: 180000000

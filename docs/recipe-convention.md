@@ -13,50 +13,44 @@
 
 ## 1. 总体目录结构
 
-所有与"训练任务"相关的资产必须放在 `recipe/` 下，按类型分子目录管理，**不要**把训练配置、
-数据集注册散落在仓库根目录或 `examples/`（`examples/` 是 LLaMA-Factory 官方示例，仅供参考，
-不要在其中新增本项目自己的训练任务）。
+所有与"训练任务"相关的资产必须放在 `recipe/` 下，**按任务自包含子目录管理**——每个任务一个目录，内含该任务的 yaml + 启动脚本 + dataset_info.json + README，互不干扰。**不要**把训练配置、数据集注册散落在仓库根目录或 `examples/`（`examples/` 是 LLaMA-Factory 官方示例，仅供参考）。
 
 ```
 LlamaFactory-Simple/
 ├── recipe/                           # 【本项目训练资产的唯一入口】
-│   ├── sft_trainer.sh                # 通用一键训练/启动脚本模板
-│   ├── run_alpaca_sft_demo.sh        # 具体任务的启动脚本（按任务复制 sft_trainer.sh 修改）
-│   ├── split_arpo_sft.py             # 数据处理/拆分类脚本，与特定数据集配套
-│   ├── yaml/                         # 训练配置文件（每个训练任务一个 yaml）
-│   │   ├── qwen_alpaca_text_sft_demo.yaml       # alpaca + 文本（demo）
-│   │   ├── qwen_openai_text_sft_demo.yaml       # openai + 文本（demo）
-│   │   ├── qwen_sharegpt_text_sft_demo.yaml     # sharegpt + 文本（demo）
-│   │   ├── qwen_sharegpt_image_sft_demo.yaml    # sharegpt + 图像（demo）
-│   │   └── qwen_arpo_sft.yaml               # sharegpt + 文本（正式训练）
-│   └── dataset_info/                 # 数据集注册表，按 formatting 类型分子目录
-│       ├── alpaca/dataset_info.json
-│       ├── openai/dataset_info.json
-│       └── sharegpt/dataset_info.json
+│   ├── Demo-Test/                    # 示例/测试（验证框架用，小型 demo 数据）
+│   │   ├── README.md
+│   │   ├── yaml/                     # demo 训练配置（qwen_<格式>_<模态>_sft_demo.yaml）
+│   │   ├── test_qwen_*_demo.sh       # demo 一键测试脚本（放本目录根）
+│   │   └── dataset_info/<format>/dataset_info.json   # demo 数据集注册
+│   ├── OmniVideo-100k/               # 正式任务：OmniVideo 音视频 SFT（含数据转换脚本）
+│   │   ├── README.md
+│   │   ├── qwen_omnivideo_{7b,30b}_sft.yaml
+│   │   ├── run_omnivideo_{7b,30b}_trainer.sh
+│   │   ├── convert_omnivideo_to_openai.py
+│   │   └── dataset_info.json
+│   ├── ARPO-SFT/                     # 正式任务：ARPO Agentic SFT（纯文本 ShareGPT）
+│   ├── ReTool-SFT/                   # 正式任务：ReTool 工具调用 SFT（openai 格式）
+│   └── PyVision-SFT/                 # 正式任务：PyVision 图像 SFT（sharegpt + images）
 │
-├── data/                              # 数据文件本体（demo 数据 / 小规模数据可放这里）
-│   ├── alpaca_en_demo.json
-│   ├── sharegpt_sft_demo.json
-│   └── ...
-│
-├── examples/deepspeed/                # DeepSpeed 配置模板（ds_z0/z2/z3_*.json），直接引用，不要复制修改
-├── scripts/                           # 通用工具脚本（数据可视化、模型合并等），非训练任务本身
-├── src/llamafactory/                  # 框架源码，除非改 bug / 加新能力，不在此新增训练相关内容
+├── data/                              # demo 数据文件本体（小型示例，被 Demo-Test 引用）
+├── sitecustomize.py                   # 全局 monkeypatch（如 ZeRO-3 kaiser_sinc_filter 冲突）
+├── examples/deepspeed/                # DeepSpeed 配置模板（ds_z0/z2/z3_*.json），直接引用
+├── scripts/                           # 通用工具脚本（train_data_show、qwen_omni_merge 等）
+├── src/llamafactory/                  # 框架源码，除非改 bug / 加新能力，不在此新增
 └── docs/                              # 文档；本文件即位于此
 ```
 
 **核心原则**：
-1. **训练配置（yaml）、数据集注册（dataset_info.json）、启动脚本（.sh）三者严格分离**，
-   分别放在 `recipe/yaml/`、`recipe/dataset_info/<formatting>/`、`recipe/*.sh`，
-   通过路径互相引用，不要把配置写死在脚本里、也不要把数据集路径写死在代码里。
-2. **大体量 / 非 demo 数据不要放进仓库**（`data/` 只放小型 demo/示例数据），应放在共享存储
-   （如 `/apdcephfs_hldy/share_.../Datasets/...`），在 `dataset_info.json` 里用绝对路径引用。
-3. 新增一种"数据格式"（如 alpaca/sharegpt/openai 之外的新格式）时，在 `recipe/dataset_info/`
-   下新建一个同名子目录，不要混进已有的 `alpaca/`、`sharegpt/`、`openai/` 目录里。
+1. **任务自包含**：每个任务目录内含 yaml + 启动脚本 + `dataset_info.json` + `README.md`，三者通过相对路径互相引用（`dataset_dir: recipe/<任务名>`、`TRAIN_ARGS="recipe/<任务名>/<yaml>"`）。不再按类型（yaml/dataset_info/sh）分层散放。
+2. **从仓库根运行**：所有启动脚本用 `$(pwd)` / `./src/...` / `scripts/...` 等仓库根相对路径，**必须从仓库根 `bash recipe/<任务名>/<脚本>.sh` 运行**。脚本 `PYTHONPATH` 须含仓库根（`$(pwd):$(pwd)/src`），确保 `sitecustomize.py` 自动加载。
+3. **大体量 / 非 demo 数据不要放进仓库**（`data/` 只放小型 demo 数据），应放在共享存储（如 `/apdcephfs_hldy/share_.../Datasets/...`），在 `dataset_info.json` 里用绝对路径引用。
+4. **Demo-Test 的 dataset_info** 按 formatting 分子目录（`Demo-Test/dataset_info/{alpaca,openai,sharegpt}/`），`file_name` 用相对路径 `../../../../data/<file>.json`（向上四级回仓库根）。**正式任务**的 `dataset_info.json` 直接放任务目录根，`file_name` 用绝对路径。
+5. 新增任务：在 `recipe/` 下新建 `<任务名>/` 子目录（命名风格 `XX-SFT` 或 `XX-100k`），按上述自包含结构组织。
 
 ---
 
-## 2. 训练配置规范（`recipe/yaml/*.yaml`）
+## 2. 训练配置规范（`recipe/<任务名>/*.yaml`）
 
 ### 2.1 命名规范
 
@@ -106,7 +100,7 @@ lora_target: all
 # quantization_method: bnb
 
 ### dataset
-dataset_dir: recipe/dataset_info/<formatting>   # 指向 recipe/dataset_info/ 下对应子目录
+dataset_dir: recipe/<任务名>   # 指向任务自包含目录（含 dataset_info.json）
 dataset: <dataset_info.json 中注册的 key>
 template: qwen                                   # 与模型系列匹配的对话模板
 cutoff_len: 2048                                 # Agentic/长轨迹数据需要显著调大（如 15000）
@@ -140,7 +134,7 @@ ddp_timeout: 180000000
   预创建目录；真正决定训练产物保存位置的是 yaml 里的 `output_dir` 字段。如果两处路径
   手动维护，很容易出现"脚本建了一个目录、训练却写到另一个（yaml 里写死的相对/绝对）
   目录"的错位。
-- **本仓库已在 `recipe/sft_trainer.sh` 中通过 CLI 覆盖参数解决此问题，务必照此实现**：
+- **本仓库已在 各任务的 `recipe/<任务名>/run_*_trainer.sh` 中通过 CLI 覆盖参数解决此问题，务必照此实现**：
   在训练命令末尾追加 `output_dir=${OUTPUT_DIR}`（OmegaConf `key=value` 形式），
   LLaMA-Factory 的 `hparams/parser.py::read_args()` 会用
   `OmegaConf.merge(dict_config, override_config)` 将其合并进 yaml 配置，且
@@ -187,17 +181,17 @@ DeepSpeed 配置直接引用 `examples/deepspeed/ds_z{0,2,3}_config.json` 现成
 
 ---
 
-## 3. 数据配置规范（`recipe/dataset_info/<formatting>/dataset_info.json`）
+## 3. 数据配置规范（`recipe/<任务名>/dataset_info.json`）
 
 ### 3.1 三种标准数据格式
 
-本仓库当前支持三种数据格式，每种一个独立子目录，`dataset_info.json` 内可注册多个数据集：
+本仓库支持三种数据格式（`dataset_info.json` 内可注册多个数据集）：
 
 | formatting | 目录 | 原始字段结构 | 典型场景 |
 |---|---|---|---|
-| `alpaca` | `recipe/dataset_info/alpaca/` | `instruction` / `input` / `output`（+可选 `history`/`system`） | 单轮指令微调、多轮 history |
-| `sharegpt` | `recipe/dataset_info/sharegpt/` | `conversations`（`from`/`value` 列表）+ 可选 `system` | 多轮对话、Agentic 轨迹（RLHF 常用） |
-| `openai` | `recipe/dataset_info/openai/` | `messages`（`role`/`content` 列表，含 `tool`） | 对话 + tool_calls |
+| `alpaca` | `recipe/Demo-Test/dataset_info/alpaca/（demo）或 recipe/<任务名>/（正式）` | `instruction` / `input` / `output`（+可选 `history`/`system`） | 单轮指令微调、多轮 history |
+| `sharegpt` | `recipe/Demo-Test/dataset_info/sharegpt/（demo）或 recipe/<任务名>/（正式）` | `conversations`（`from`/`value` 列表）+ 可选 `system` | 多轮对话、Agentic 轨迹（RLHF 常用） |
+| `openai` | `recipe/Demo-Test/dataset_info/openai/（demo）或 recipe/<任务名>/（正式）` | `messages`（`role`/`content` 列表，含 `tool`） | 对话 + tool_calls |
 
 ### 3.2 ShareGPT 格式详细说明（Agentic/RLHF 数据首选）
 
@@ -235,7 +229,7 @@ DeepSpeed 配置直接引用 `examples/deepspeed/ds_z{0,2,3}_config.json` 现成
 
 - **仓库内小型 demo 数据**：使用相对路径，相对于 `dataset_info.json` 所在目录，统一三级向上
   再指向 `data/`，即 `"../../../data/<file>.json"`（因为 `dataset_info.json` 位于
-  `recipe/dataset_info/<formatting>/`，向上三级回到仓库根目录）。
+  `recipe/<任务名>/`，向上三级回到仓库根目录）。
 - **大规模 / 生产数据集**：直接写**绝对路径**，指向共享存储（如
   `/apdcephfs_hldy/share_304318596/weiyangguo/Datasets/<name>/xxx.jsonl`），
   **不要**把大文件拷进仓库的 `data/` 目录。
@@ -246,7 +240,7 @@ DeepSpeed 配置直接引用 `examples/deepspeed/ds_z{0,2,3}_config.json` 现成
 1. 确定数据格式（alpaca / sharegpt / openai），若是全新格式需先扩展 `mm_plugin` /
    模板支持（涉及源码改动，超出本文档范围，需单独评审）。
 2. 数据文件本体：demo 数据放 `data/`；生产数据放共享存储，路径记录清楚。
-3. 在对应 `recipe/dataset_info/<formatting>/dataset_info.json` 里新增一个 key（**不要**
+3. 在对应 `recipe/<任务名>/dataset_info.json` 里新增一个 key（**不要**
    新建整个 json 文件，同格式的数据集共享同一个注册文件）。
 4. 复制一份同格式最相近的 yaml，改 `dataset` 字段指向新 key，其余字段按 §2 规范调整。
 5. 用 `scripts/train_data_show.py`（见 §5）验证数据被正确解析、loss mask 符合预期后，
@@ -254,7 +248,7 @@ DeepSpeed 配置直接引用 `examples/deepspeed/ds_z{0,2,3}_config.json` 现成
 
 ---
 
-## 4. 启动脚本规范（`recipe/*.sh`）
+## 4. 启动脚本规范（`recipe/<任务名>/*.sh`）
 
 ### 4.1 强制的分段结构
 
@@ -265,8 +259,8 @@ DeepSpeed 配置直接引用 `examples/deepspeed/ds_z{0,2,3}_config.json` 现成
 export CUDA_VISIBLE_DEVICES=0,1,2,3,4,5,6,7      # 唯一需要按机器修改的行
 export NUM_GPU=$(expr length "$CUDA_VISIBLE_DEVICES" / 2 + 1)
 
-# Ensure Python can find the package under src/
-export PYTHONPATH=$(pwd)/src:$PYTHONPATH
+# Ensure Python can find src/ and the repo-root sitecustomize.py
+export PYTHONPATH=$(pwd):$(pwd)/src:$PYTHONPATH
 
 # Disable Weights & Biases（本仓库统一禁用 wandb/swanlab，如需启用需在此显式覆盖并说明理由）
 export WANDB_DISABLED=true
@@ -284,7 +278,7 @@ OUTPUT_DIR="<绝对路径>"
 mkdir -p ${OUTPUT_DIR}
 
 TRAIN_SCRIPT="./src/llamafactory/launcher.py"
-TRAIN_ARGS="recipe/yaml/<对应yaml文件>"
+TRAIN_ARGS="recipe/<任务名>/<对应yaml文件>"
 
 python -m torch.distributed.run --nnodes ${NNODES} \
          --node_rank ${NODE_RANK} \
@@ -298,7 +292,7 @@ python -m torch.distributed.run --nnodes ${NNODES} \
 
 ### 4.2 命名与复用
 
-- 通用模板：`recipe/sft_trainer.sh`，改 `TRAIN_ARGS` 指向不同 yaml 即可跑不同任务，
+- 通用模板：各任务的 `recipe/<任务名>/run_*_trainer.sh`，改 `TRAIN_ARGS` 指向不同 yaml 即可跑不同任务，
   **优先复用它**，不要每个任务都新建一份几乎相同的脚本。
 - 若某任务需要长期保留、区分参数（如 `run_alpaca_sft_demo.sh` 这种示例/演示脚本），
   命名格式：`run_<任务名>.sh` 或 `<任务名>_trainer.sh`，并在脚本头部注释一行说明用途。
@@ -307,7 +301,7 @@ python -m torch.distributed.run --nnodes ${NNODES} \
 
 ### 4.3 强制要求：训练命令末尾必须追加 `output_dir=${OUTPUT_DIR}`
 
-`recipe/sft_trainer.sh` 已实现此写法，**所有新建/复制的启动脚本必须保留这一行**，
+各任务的 `recipe/<任务名>/run_*_trainer.sh` 已实现此写法，**所有新建/复制的启动脚本必须保留这一行**，
 不得删除或还原成"只用 `OUTPUT_DIR` 变量 `mkdir -p`、不传给训练进程"的旧写法：
 
 ```bash
@@ -326,7 +320,7 @@ yaml 里 `output_dir` 写什么都会被覆盖，无需再手动同步两处。
 
 ### 4.4 断点续训（Resume）：复用 HF Trainer 原生的 `resume_from_checkpoint=True`
 
-`recipe/sft_trainer.sh` 已实现自动续训，只用一行 shell 判断 + 原生框架能力，不重复实现
+各任务的 `recipe/<任务名>/run_*_trainer.sh` 已实现自动续训，只用一行 shell 判断 + 原生框架能力，不重复实现
 checkpoint 查找逻辑：
 
 ```bash
@@ -357,10 +351,10 @@ ls -d ${OUTPUT_DIR}/checkpoint-* >/dev/null 2>&1 && RESUME_ARGS="resume_from_che
 对话模板拼接、loss mask 是否符合预期），再启动训练：
 
 ```bash
-export PYTHONPATH=$(pwd)/src:$PYTHONPATH
+export PYTHONPATH=$(pwd):$(pwd)/src:$PYTHONPATH
 
 python scripts/train_data_show.py \
-    --dataset_dir recipe/dataset_info/<formatting> \
+    --dataset_dir recipe/Demo-Test/dataset_info/<formatting> \
     --dataset <dataset_key> \
     --model <model_name_or_path> \
     --template <template_name>
@@ -383,8 +377,8 @@ python scripts/train_data_show.py ... --stages 4,5
 
 - [ ] 确定数据格式（alpaca / sharegpt / openai），数据文件放好（demo 进 `data/`，
       生产数据在共享存储，记录绝对路径）
-- [ ] 在 `recipe/dataset_info/<formatting>/dataset_info.json` 新增一个 key
-- [ ] 复制最相近的 yaml 到 `recipe/yaml/<模型>_<任务名>.yaml`，按 §2 五段式规范修改字段
+- [ ] 在 `recipe/<任务名>/dataset_info.json` 新增一个 key
+- [ ] 复制最相近的 yaml 到 `recipe/<任务名>/<模型>_<任务名>.yaml`，按 §2 五段式规范修改字段
 - [ ] `output_dir` 使用绝对路径
 - [ ] 复制/复用 `.sh` 启动脚本，确认训练命令末尾保留 `output_dir=${OUTPUT_DIR}` 覆盖（§4.3）
       与 `${RESUME_ARGS}` 断点续训覆盖（§4.4）
@@ -398,8 +392,8 @@ python scripts/train_data_show.py ... --stages 4,5
 
 | 现象 | 根因 | 规避方式 |
 |---|---|---|
-| 训练产物保存到了 `checkpoints/xxx`，而不是共享存储里预期的路径 | yaml 的 `output_dir` 是相对路径，且 `.sh` 里的 `OUTPUT_DIR` 变量没有真正传给训练进程 | **已在 `recipe/sft_trainer.sh` 中修复**：训练命令末尾追加 `output_dir=${OUTPUT_DIR}` CLI 覆盖（见 §2.3/§4.3）。新脚本必须保留此写法 |
-| 训练中断后重跑脚本没有自动续训，从 step 0 重新开始 | yaml 里 `overwrite_output_dir: true` 会跳过框架自身的自动续训检测（`hparams/parser.py` 仅在 `overwrite_output_dir=false` 且未显式指定 `resume_from_checkpoint` 时才自动查找） | **已在 `recipe/sft_trainer.sh` 中修复**：`ls` 判断 `OUTPUT_DIR` 下有无 `checkpoint-*`，有则传 `resume_from_checkpoint=true` 触发 HF Trainer 原生自动续训，与 `overwrite_output_dir` 取值无关（见 §4.4） |
+| 训练产物保存到了 `checkpoints/xxx`，而不是共享存储里预期的路径 | yaml 的 `output_dir` 是相对路径，且 `.sh` 里的 `OUTPUT_DIR` 变量没有真正传给训练进程 | **已在 各任务的 `recipe/<任务名>/run_*_trainer.sh` 中修复**：训练命令末尾追加 `output_dir=${OUTPUT_DIR}` CLI 覆盖（见 §2.3/§4.3）。新脚本必须保留此写法 |
+| 训练中断后重跑脚本没有自动续训，从 step 0 重新开始 | yaml 里 `overwrite_output_dir: true` 会跳过框架自身的自动续训检测（`hparams/parser.py` 仅在 `overwrite_output_dir=false` 且未显式指定 `resume_from_checkpoint` 时才自动查找） | **已在 各任务的 `recipe/<任务名>/run_*_trainer.sh` 中修复**：`ls` 判断 `OUTPUT_DIR` 下有无 `checkpoint-*`，有则传 `resume_from_checkpoint=true` 触发 HF Trainer 原生自动续训，与 `overwrite_output_dir` 取值无关（见 §4.4） |
 | 跨盘 `mv`/`mkdir` 大模型文件非常慢，甚至报 `Disk quota exceeded` | `/apdcephfs*` 类路径为不同挂载点的网络文件系统（ceph-fuse），跨挂载点 `mv` 本质是"整份拷贝+删源"，且部分共享路径有容量配额 | 大文件迁移前先用 `df -h`/`du -sh` 确认目标路径剩余配额；用 `rsync -ah --info=progress2` 观察进度，确认完整后再删源目录 |
 | 同机多任务训练互相报端口冲突 | 多个 `.sh` 脚本用了相同的 `MASTER_PORT` | 新任务务必更换 `MASTER_PORT` |
 | LoRA/QLoRA 参数写了但没生效 / 报错 | `finetuning_type: full` 时 LoRA 相关字段会被忽略，需要确认 `finetuning_type` 是否为 `lora` | 检查 yaml 中 `finetuning_type` 与预期一致 |
